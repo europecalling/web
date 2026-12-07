@@ -74,26 +74,104 @@ export function EnquiryForm({ isOpen, onClose, initialDestination }: EnquiryForm
     e.preventDefault();
     setIsSubmitting(true);
 
-    // Submit to API
-    const result = await submitLead({
-      name: formData.name,
-      phone: formData.phone,
-      whatsapp_number: formData.whatsappSame ? formData.phone : formData.whatsappNumber,
-      email: formData.email,
-      destination: formData.destination,
-      travel_date: formData.travelDate ? format(formData.travelDate, "yyyy-MM-dd") : undefined,
-      adults: formData.adults,
-      kids: formData.kids,
-      budget_range: formData.budgetRange,
-      special_requests: formData.specialRequests.join(", "),
-      form_type: "Enquiry Form (Dream Trip)",
-    });
+    // Resolve display labels for the WhatsApp message
+    const destinationLabel =
+      destinations.find((d) => d.value === formData.destination)?.label ||
+      formData.destination ||
+      "Not specified";
 
-    if (result.status === "success") {
+    const budgetLabel =
+      budgetRanges.find((b) => b.value === formData.budgetRange)?.label ||
+      formData.budgetRange ||
+      "Not specified";
+
+    const specialRequestsLabel =
+      formData.specialRequests.length > 0
+        ? formData.specialRequests
+            .map((v) => specialRequestOptions.find((o) => o.value === v)?.label || v)
+            .join(", ")
+        : "None";
+
+    const travelDateLabel = formData.travelDate
+      ? format(formData.travelDate, "PPP")
+      : "Not specified";
+
+    const whatsappNumberForContact = formData.whatsappSame
+      ? formData.phone
+      : formData.whatsappNumber;
+
+    // Build the attractive WhatsApp message
+    const whatsappMessage = `🌟 *NEW TRIP ENQUIRY* 🌟
+━━━━━━━━━━━━━━━━━━
+📌 *Europe Calling — Dream Trip Planner*
+
+👤 *Name:* ${formData.name}
+📱 *Phone:* ${formData.phone}
+💬 *WhatsApp:* ${whatsappNumberForContact || "Not specified"}
+📧 *Email:* ${formData.email || "Not specified"}
+
+🌍 *Destination:* ${destinationLabel}
+📅 *Travel Date:* ${travelDateLabel}
+👨‍👩‍👧 *Travellers:* ${formData.adults || "0"} Adult(s)${formData.kids ? `, ${formData.kids} Kid(s)` : ""}
+💰 *Budget:* ${budgetLabel}
+✨ *Special Requests:* ${specialRequestsLabel}
+
+━━━━━━━━━━━━━━━━━━
+🌐 Source: Website Enquiry Form
+🕒 ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`;
+
+    // WhatsApp number in international format, no +, no spaces
+    const whatsappNumber = "994775941828";
+    const whatsappURL = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+      whatsappMessage
+    )}`;
+
+    try {
+      // ✅ Open blank WhatsApp window SYNCHRONOUSLY (during the click gesture)
+      //    so popup blockers allow it. We navigate it later.
+      const waWindow = window.open("", "_blank");
+
+      // 1) Send email via existing EmailJS pipeline
+      const result = await submitLead({
+        name: formData.name,
+        phone: formData.phone,
+        whatsapp_number: formData.whatsappSame ? formData.phone : formData.whatsappNumber,
+        email: formData.email,
+        destination: formData.destination,
+        travel_date: formData.travelDate ? format(formData.travelDate, "yyyy-MM-dd") : undefined,
+        adults: formData.adults,
+        kids: formData.kids,
+        budget_range: formData.budgetRange,
+        special_requests: formData.specialRequests.join(", "),
+        form_type: "Enquiry Form (Dream Trip)",
+      });
+
+      // 2) If email failed, still navigate WhatsApp so the lead isn't lost
+      if (result.status !== "success") {
+        if (waWindow) waWindow.location.href = whatsappURL;
+        else window.open(whatsappURL, "_blank");
+
+        toast({
+          variant: "destructive",
+          title: "Email Failed — WhatsApp Opened",
+          description:
+            (result.message || "Email could not be sent.") +
+            " Please press Send in WhatsApp so we still receive your enquiry.",
+          duration: 8000,
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      // 3) Email succeeded — navigate the WhatsApp window
+      if (waWindow) waWindow.location.href = whatsappURL;
+      else window.open(whatsappURL, "_blank");
+
       toast({
         title: "Request Received!",
-        description: "Our travel specialists will contact you shortly with the details.",
-        duration: 3000,
+        description:
+          "Your enquiry has been emailed. WhatsApp is open — press Send to also notify us there.",
+        duration: 6000,
       });
 
       onClose();
@@ -110,15 +188,20 @@ export function EnquiryForm({ isOpen, onClose, initialDestination }: EnquiryForm
         budgetRange: "",
         specialRequests: [],
       });
-    } else {
+    } catch (error) {
+      console.error("Enquiry submission error:", error);
+      // Fallback: still try WhatsApp
+      window.open(whatsappURL, "_blank");
       toast({
         variant: "destructive",
-        title: "Submission Failed",
-        description: result.message || "Please try again later.",
+        title: "Submission Issue — WhatsApp Opened",
+        description:
+          "There was a problem sending your enquiry. Please press Send in WhatsApp so we still receive your details.",
+        duration: 8000,
       });
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
   };
 
   if (!isOpen) return null;
