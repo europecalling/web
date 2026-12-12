@@ -72,35 +72,18 @@ export function EnquiryForm({ isOpen, onClose, initialDestination }: EnquiryForm
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
+    
+    // ✅ 1. TRIGGER WHATSAPP IMMEDIATELY (before any state updates or awaits)
+    // This guarantees the browser registers it as a direct user click.
+    const whatsappNumber = "994775941828";
+    
+    // We build the message quickly (this is synchronous and very fast)
+    const destinationLabel = destinations.find((d) => d.value === formData.destination)?.label || formData.destination || "Not specified";
+    const budgetLabel = budgetRanges.find((b) => b.value === formData.budgetRange)?.label || formData.budgetRange || "Not specified";
+    const specialRequestsLabel = formData.specialRequests.length > 0 ? formData.specialRequests.map((v) => specialRequestOptions.find((o) => o.value === v)?.label || v).join(", ") : "None";
+    const travelDateLabel = formData.travelDate ? format(formData.travelDate, "PPP") : "Not specified";
+    const whatsappNumberForContact = formData.whatsappSame ? formData.phone : formData.whatsappNumber;
 
-    // Resolve display labels for the WhatsApp message
-    const destinationLabel =
-      destinations.find((d) => d.value === formData.destination)?.label ||
-      formData.destination ||
-      "Not specified";
-
-    const budgetLabel =
-      budgetRanges.find((b) => b.value === formData.budgetRange)?.label ||
-      formData.budgetRange ||
-      "Not specified";
-
-    const specialRequestsLabel =
-      formData.specialRequests.length > 0
-        ? formData.specialRequests
-            .map((v) => specialRequestOptions.find((o) => o.value === v)?.label || v)
-            .join(", ")
-        : "None";
-
-    const travelDateLabel = formData.travelDate
-      ? format(formData.travelDate, "PPP")
-      : "Not specified";
-
-    const whatsappNumberForContact = formData.whatsappSame
-      ? formData.phone
-      : formData.whatsappNumber;
-
-    // Build the attractive WhatsApp message
     const whatsappMessage = `🌟 *NEW TRIP ENQUIRY* 🌟
 ━━━━━━━━━━━━━━━━━━
 📌 *Europe Calling — Dream Trip Planner*
@@ -120,18 +103,21 @@ export function EnquiryForm({ isOpen, onClose, initialDestination }: EnquiryForm
 🌐 Source: Website Enquiry Form
 🕒 ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`;
 
-    // WhatsApp number in international format, no +, no spaces
-    const whatsappNumber = "994775941828";
-    const whatsappURL = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-      whatsappMessage
-    )}`;
+    const whatsappURL = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`;
+
+    // Trigger immediately!
+    const link = document.createElement("a");
+    link.href = whatsappURL;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    // ✅ 2. NOW set submitting state and send the email
+    setIsSubmitting(true);
 
     try {
-      // ✅ Open blank WhatsApp window SYNCHRONOUSLY (during the click gesture)
-      //    so popup blockers allow it. We navigate it later.
-      const waWindow = window.open("", "_blank");
-
-      // 1) Send email via existing EmailJS pipeline
       const result = await submitLead({
         name: formData.name,
         phone: formData.phone,
@@ -146,11 +132,7 @@ export function EnquiryForm({ isOpen, onClose, initialDestination }: EnquiryForm
         form_type: "Enquiry Form (Dream Trip)",
       });
 
-      // 2) If email failed, still navigate WhatsApp so the lead isn't lost
       if (result.status !== "success") {
-        if (waWindow) waWindow.location.href = whatsappURL;
-        else window.open(whatsappURL, "_blank");
-
         toast({
           variant: "destructive",
           title: "Email Failed — WhatsApp Opened",
@@ -163,14 +145,10 @@ export function EnquiryForm({ isOpen, onClose, initialDestination }: EnquiryForm
         return;
       }
 
-      // 3) Email succeeded — navigate the WhatsApp window
-      if (waWindow) waWindow.location.href = whatsappURL;
-      else window.open(whatsappURL, "_blank");
-
       toast({
         title: "Request Received!",
         description:
-          "Your enquiry has been emailed. WhatsApp is open — press Send to also notify us there.",
+          "Your enquiry has been emailed. Please press Send in WhatsApp to also notify us there.",
         duration: 6000,
       });
 
@@ -190,13 +168,11 @@ export function EnquiryForm({ isOpen, onClose, initialDestination }: EnquiryForm
       });
     } catch (error) {
       console.error("Enquiry submission error:", error);
-      // Fallback: still try WhatsApp
-      window.open(whatsappURL, "_blank");
       toast({
         variant: "destructive",
-        title: "Submission Issue — WhatsApp Opened",
+        title: "Submission Issue",
         description:
-          "There was a problem sending your enquiry. Please press Send in WhatsApp so we still receive your details.",
+          "There was a problem sending your email. Please press Send in WhatsApp so we still receive your details.",
         duration: 8000,
       });
     } finally {
