@@ -251,7 +251,7 @@ Source: Website Contact Form`;
             <span className="block text-foreground/80 leading-snug text-[13px]">Calicut rd, opposite Budget hyper market, Varangod, Down Hill, Malappuram, Kerala</span>
           </a>
           <div className="flex flex-col gap-0.5 pt-1 border-t border-gray-100">
-            <a href="tel:+918592004857" className="font-medium text-sm">+91 85920 04857</a>
+            <a href="tel:+994775941828" className="font-medium text-sm">+99 47759 41828</a>
             <a href="tel:+918590404857" className="font-medium text-sm">+91 85904 04857</a>
           </div>
         </div>
