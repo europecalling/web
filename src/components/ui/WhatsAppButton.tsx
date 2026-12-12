@@ -7,7 +7,7 @@ export function WhatsAppButton() {
 
   const handleClick = () => {
     // Fix: Remove spaces and add the '+' sign for the country code
-    const phoneNumber = "+918592004857"; 
+    const phoneNumber = "+994775941828"; 
     
     const message = encodeURIComponent(
       "Hello! I'm interested in learning more about Europe Calling services."
